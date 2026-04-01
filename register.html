@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register Word2Vec Simulator</title>
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --dark: #050d1a;
+            --dark2: #0b1929;
+            --primary: #0066ff;
+            --accent: #00d4ff;
+            --sky: #38bdf8;
+            --white: #ffffff;
+            --glass: rgba(255,255,255,0.06);
+            --glass2: rgba(255,255,255,0.1);
+            --border: rgba(255,255,255,0.08);
+            --text: #94a3b8;
+            --text2: #cbd5e1;
+            --success: #10b981;
+            --error: #ef4444;
+            --radius: 16px;
+            --transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--dark);
+            color: var(--text2);
+            line-height: 1.7;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* PAGE TRANSITION */
+        .page-transition {
+            position: fixed; inset: 0;
+            background: var(--dark);
+            z-index: 99999;
+            display: flex; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        .page-transition.hidden { opacity: 0; visibility: hidden; }
+        .transition-spinner {
+            width: 48px; height: 48px;
+            border: 3px solid var(--glass2);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: tspin 0.8s linear infinite;
+        }
+        @keyframes tspin { to { transform: rotate(360deg); } }
+
+        .page-content {
+            opacity: 0; transform: translateY(20px);
+            animation: pageIn 0.7s ease 0.3s forwards;
+            flex: 1; display: flex; flex-direction: column;
+        }
+        @keyframes pageIn { to { opacity: 1; transform: translateY(0); } }
+
+        /* PARTICLES */
+        .particles {
+            position: fixed; inset: 0; z-index: 0;
+            overflow: hidden; pointer-events: none;
+        }
+        .particle {
+            position: absolute; width: 3px; height: 3px;
+            background: var(--accent); border-radius: 50%;
+            opacity: 0; animation: float linear infinite;
+        }
+        @keyframes float {
+            0% { opacity: 0; transform: translateY(100vh) scale(0); }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.2; }
+            100% { opacity: 0; transform: translateY(-10vh) scale(1); }
+        }
+
+        /* HEADER */
+        header {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+            padding: 0 2rem;
+            background: rgba(5,13,26,0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+        }
+        .header-inner {
+            max-width: 1280px; margin: 0 auto;
+            display: flex; align-items: center; justify-content: space-between;
+            height: 72px;
+        }
+        .logo { text-decoration: none; display: flex; align-items: center; gap: 12px; }
+        .logo-icon {
+            width: 42px; height: 42px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1rem; font-weight: 900; color: var(--white);
+            box-shadow: 0 0 20px rgba(0,102,255,0.3);
+            position: relative;
+        }
+        .logo-icon::after {
+            content: ''; position: absolute; inset: -2px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            z-index: -1; opacity: 0.3; filter: blur(8px);
+        }
+        .logo-text { font-size: 1.4rem; font-weight: 800; color: var(--white); }
+        .logo-text span {
+            background: linear-gradient(135deg, var(--accent), var(--sky));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        nav { display: flex; gap: 6px; align-items: center; }
+        nav a {
+            color: var(--text); text-decoration: none;
+            padding: 10px 20px; border-radius: 12px;
+            font-size: 0.92rem; font-weight: 600; transition: var(--transition);
+        }
+        nav a:hover { color: var(--white); background: var(--glass2); }
+        .hamburger {
+            display: none; flex-direction: column; gap: 5px;
+            cursor: pointer; padding: 8px; border-radius: 8px;
+            transition: var(--transition);
+        }
+        .hamburger:hover { background: var(--glass2); }
+        .hamburger span { width: 24px; height: 2.5px; background: var(--white); border-radius: 2px; transition: var(--transition); }
+
+        /* FORM PAGE */
+        .form-page {
+            flex: 1;
+            display: flex; align-items: center; justify-content: center;
+            padding: 6rem 1.5rem 3rem;
+            position: relative; overflow: hidden;
+        }
+
+        .form-bg-orb { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.12; }
+        .fbo1 { width: 500px; height: 500px; background: var(--primary); top: -20%; left: -10%; animation: orbDrift 10s ease-in-out infinite; }
+        .fbo2 { width: 400px; height: 400px; background: #8b5cf6; bottom: -15%; right: -10%; animation: orbDrift 12s ease-in-out infinite reverse; }
+        .fbo3 { width: 280px; height: 280px; background: var(--accent); top: 45%; right: 30%; animation: orbDrift 9s ease-in-out infinite; }
+        @keyframes orbDrift {
+            0%, 100% { transform: translate(0,0) scale(1); }
+            50% { transform: translate(30px,-20px) scale(1.1); }
+        }
+
+        .form-card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(24px);
+            border-radius: 28px;
+            padding: 3rem;
+            width: 100%; max-width: 500px;
+            position: relative; z-index: 1;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.3);
+        }
+        .form-card::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, var(--primary), var(--accent), var(--sky));
+            border-radius: 28px 28px 0 0;
+        }
+        .form-card::after {
+            content: '';
+            position: absolute; inset: -1px;
+            border-radius: 28px;
+            background: linear-gradient(135deg, rgba(0,102,255,0.1), transparent, rgba(0,212,255,0.05));
+            z-index: -1; pointer-events: none;
+        }
+
+        .form-header { text-align: center; margin-bottom: 2.2rem; }
+        .form-icon-wrap {
+            width: 80px; height: 80px;
+            background: linear-gradient(135deg, rgba(0,102,255,0.15), rgba(0,212,255,0.1));
+            border: 1px solid rgba(0,212,255,0.15);
+            border-radius: 24px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.2rem;
+            margin: 0 auto 1.2rem;
+            position: relative;
+        }
+        .form-icon-wrap::after {
+            content: '';
+            position: absolute; inset: -4px;
+            border-radius: 28px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            opacity: 0.1; filter: blur(12px); z-index: -1;
+        }
+        .form-header h2 {
+            font-size: 2rem; font-weight: 900; color: var(--white);
+            margin-bottom: 0.4rem; letter-spacing: -0.5px;
+        }
+        .form-header p { color: var(--text); font-size: 0.95rem; }
+
+        /* FORM GROUPS */
+        .form-group { margin-bottom: 1.3rem; position: relative; }
+        .form-group label {
+            display: flex; align-items: center; gap: 6px;
+            font-weight: 600; font-size: 0.88rem;
+            color: var(--text2); margin-bottom: 0.5rem;
+        }
+        .label-icon { font-size: 1rem; }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .form-group input {
+            width: 100%; padding: 15px 18px;
+            padding-right: 52px;
+            background: rgba(0,0,0,0.35);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            font-size: 0.95rem; font-family: inherit;
+            color: var(--white);
+            transition: var(--transition); outline: none;
+        }
+        .form-group input.no-eye { padding-right: 18px; }
+        .form-group input::placeholder { color: #3e5068; }
+        .form-group input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 4px rgba(0,212,255,0.1), 0 0 20px rgba(0,212,255,0.05);
+            background: rgba(0,0,0,0.5);
+        }
+        .form-group input.input-error {
+            border-color: var(--error);
+            box-shadow: 0 0 0 4px rgba(239,68,68,0.1);
+        }
+        .form-group input.input-ok {
+            border-color: var(--success);
+            box-shadow: 0 0 0 4px rgba(16,185,129,0.1);
+        }
+
+        /* EYE TOGGLE */
+        .eye-toggle {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none; border: none;
+            cursor: pointer; padding: 6px;
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            transition: var(--transition);
+            color: var(--text); z-index: 2;
+        }
+        .eye-toggle:hover {
+            color: var(--accent);
+            background: rgba(0,212,255,0.08);
+        }
+        .eye-toggle svg {
+            width: 22px; height: 22px;
+            fill: none; stroke: currentColor;
+            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+        }
+
+        .field-error {
+            color: var(--error); font-size: 0.78rem;
+            margin-top: 0.4rem; display: none; font-weight: 600;
+            padding-left: 4px;
+        }
+
+        /* PASSWORD STRENGTH */
+        .pw-strength-wrap { margin-top: 10px; }
+        .pw-strength-bars {
+            display: flex; gap: 4px;
+        }
+        .pw-bar {
+            height: 4px; flex: 1;
+            background: rgba(255,255,255,0.08);
+            border-radius: 4px;
+            transition: var(--transition);
+        }
+        .pw-bar.weak { background: var(--error); }
+        .pw-bar.fair { background: #f59e0b; }
+        .pw-bar.good { background: #22d3ee; }
+        .pw-bar.strong { background: var(--success); }
+        .pw-label {
+            font-size: 0.75rem; margin-top: 5px;
+            font-weight: 700; transition: var(--transition);
+        }
+
+        /* SUBMIT BUTTON */
+        .btn-submit {
+            width: 100%; padding: 16px;
+            border: none; border-radius: 14px;
+            font-size: 1.05rem; font-weight: 700;
+            color: var(--white);
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            cursor: pointer; transition: var(--transition);
+            font-family: inherit;
+            box-shadow: 0 0 30px rgba(0,102,255,0.3);
+            margin-top: 0.8rem;
+            position: relative; overflow: hidden;
+        }
+        .btn-submit::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(135deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.6s ease;
+        }
+        .btn-submit:hover::before { transform: translateX(100%); }
+        .btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 45px rgba(0,102,255,0.5), 0 0 80px rgba(0,212,255,0.15);
+        }
+        .btn-submit:active { transform: translateY(0); }
+
+        .btn-loading {
+            color: transparent !important; pointer-events: none; position: relative;
+        }
+        .btn-loading::after {
+            content: ''; position: absolute;
+            width: 26px; height: 26px;
+            border: 3px solid rgba(255,255,255,0.25);
+            border-top-color: var(--white);
+            border-radius: 50%;
+            animation: tspin 0.7s linear infinite;
+            top: 50%; left: 50%; margin: -13px 0 0 -13px;
+        }
+
+        /* DIVIDER */
+        .form-divider {
+            display: flex; align-items: center; gap: 16px;
+            margin: 1.5rem 0;
+        }
+        .form-divider::before, .form-divider::after {
+            content: ''; flex: 1; height: 1px;
+            background: var(--border);
+        }
+        .form-divider span {
+            font-size: 0.8rem; color: var(--text);
+            font-weight: 600; text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .form-footer {
+            text-align: center; margin-top: 1.5rem;
+            font-size: 0.92rem; color: var(--text);
+        }
+        .form-footer a {
+            color: var(--accent); text-decoration: none; font-weight: 700;
+            transition: var(--transition); position: relative;
+        }
+        .form-footer a::after {
+            content: ''; position: absolute;
+            bottom: -2px; left: 0; right: 0; height: 2px;
+            background: var(--accent);
+            transform: scaleX(0); transition: var(--transition);
+        }
+        .form-footer a:hover::after { transform: scaleX(1); }
+        .form-footer a:hover { color: var(--sky); }
+
+        /* ALERTS */
+        .alert {
+            padding: 14px 18px; border-radius: 14px;
+            margin-bottom: 1.5rem; font-size: 0.88rem; font-weight: 600;
+            display: none; align-items: center; gap: 10px;
+            animation: alertSlide 0.4s ease;
+        }
+        .alert-error {
+            background: rgba(239,68,68,0.1);
+            border: 1px solid rgba(239,68,68,0.25);
+            color: #fca5a5;
+        }
+        @keyframes alertSlide {
+            from { opacity: 0; transform: translateY(-12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* MATCH INDICATOR */
+        .match-indicator {
+            display: none;
+            align-items: center; gap: 6px;
+            font-size: 0.78rem; font-weight: 700;
+            margin-top: 6px; padding-left: 4px;
+        }
+        .match-indicator.show { display: flex; }
+        .match-indicator.match { color: var(--success); }
+        .match-indicator.no-match { color: var(--error); }
+        .match-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+        }
+        .match .match-dot { background: var(--success); }
+        .no-match .match-dot { background: var(--error); }
+
+        /* FOOTER */
+        footer {
+            background: var(--dark2);
+            border-top: 1px solid var(--border);
+            text-align: center; padding: 2.5rem;
+            position: relative; z-index: 1;
+        }
+        .footer-brand {
+            font-size: 1.2rem; font-weight: 800; color: var(--white);
+            margin-bottom: 0.5rem;
+        }
+        .footer-brand span {
+            background: linear-gradient(135deg, var(--accent), var(--sky));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        footer p { font-size: 0.82rem; color: var(--text); }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .hamburger { display: flex; }
+            nav {
+                position: fixed; top: 72px; left: 0; right: 0;
+                background: rgba(5,13,26,0.95);
+                backdrop-filter: blur(20px);
+                flex-direction: column; padding: 1rem;
+                border-bottom: 1px solid var(--border);
+                transform: translateY(-120%); transition: var(--transition);
+            }
+            nav.open { transform: translateY(0); }
+            nav a { width: 100%; text-align: center; padding: 14px; }
+            .form-card { padding: 2.5rem 1.8rem; border-radius: 22px; }
+            .form-header h2 { font-size: 1.6rem; }
+        }
+
+        @media (max-width: 400px) {
+            .form-card { padding: 2rem 1.3rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="page-transition" id="pageTransition"><div class="transition-spinner"></div></div>
+
+    <div class="particles" id="particles"></div>
+
+    <div class="page-content">
+        <!-- HEADER -->
+        <header>
+            <div class="header-inner">
+                <a href="index.html" class="logo" onclick="navigateTo(event,'index.html')">
+                    <div class="logo-icon">W2V</div>
+                    <div class="logo-text">Word<span>2Vec</span></div>
+                </a>
+                <div class="hamburger" onclick="document.getElementById('mainNav').classList.toggle('open')">
+                    <span></span><span></span><span></span>
+                </div>
+                <nav id="mainNav">
+                    <a href="index.html" onclick="navigateTo(event,'index.html')">🏠 Home</a>
+                    <a href="index.html#howitworks" onclick="navigateTo(event,'index.html#howitworks')">⚡ How It Works</a>
+                    <a href="index.html#about" onclick="navigateTo(event,'index.html#about')">💡 About</a>
+                </nav>
+            </div>
+        </header>
+
+        <!-- REGISTER FORM -->
+        <div class="form-page">
+            <div class="form-bg-orb fbo1"></div>
+            <div class="form-bg-orb fbo2"></div>
+            <div class="form-bg-orb fbo3"></div>
+
+            <div class="form-card">
+                <div class="form-header">
+                    <div class="form-icon-wrap">✨</div>
+                    <h2>Create Account</h2>
+                    <p>Join Word2Vec Simulator to explore word embeddings</p>
+                </div>
+
+                <div class="alert alert-error" id="errorAlert"><span id="errorMsg"></span></div>
+
+                <form id="regForm" onsubmit="return handleRegister(event)" novalidate>
+                    <!-- NAME -->
+                    <div class="form-group">
+                        <label>
+                            <span class="label-icon">👤</span> Full Name
+                        </label>
+                        <div class="input-wrapper">
+                            <input type="text" id="name" class="no-eye" placeholder="Enter your full name" autocomplete="name">
+                        </div>
+                        <div class="field-error" id="nameErr"></div>
+                    </div>
+
+                    <!-- EMAIL -->
+                    <div class="form-group">
+                        <label>
+                            <span class="label-icon">📧</span> Email Address
+                        </label>
+                        <div class="input-wrapper">
+                            <input type="email" id="email" class="no-eye" placeholder="you@example.com" autocomplete="email">
+                        </div>
+                        <div class="field-error" id="emailErr"></div>
+                    </div>
+
+                    <!-- PASSWORD -->
+                    <div class="form-group">
+                        <label>
+                            <span class="label-icon">🔒</span> Password
+                        </label>
+                        <div class="input-wrapper">
+                            <input type="password" id="password" placeholder="Min. 6 characters" oninput="checkStrength(); checkMatch();">
+                            <button type="button" class="eye-toggle" onclick="toggleEye('password','eyeOpen1','eyeClosed1')" title="Show/Hide password">
+                                <svg id="eyeOpen1" viewBox="0 0 24 24">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                                <svg id="eyeClosed1" viewBox="0 0 24 24" style="display:none;">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="pw-strength-wrap">
+                            <div class="pw-strength-bars">
+                                <div class="pw-bar" id="pwb1"></div>
+                                <div class="pw-bar" id="pwb2"></div>
+                                <div class="pw-bar" id="pwb3"></div>
+                                <div class="pw-bar" id="pwb4"></div>
+                            </div>
+                            <div class="pw-label" id="pwLabel"></div>
+                        </div>
+                        <div class="field-error" id="passErr"></div>
+                    </div>
+
+                    <!-- CONFIRM PASSWORD -->
+                    <div class="form-group">
+                        <label>
+                            <span class="label-icon">🔐</span> Confirm Password
+                        </label>
+                        <div class="input-wrapper">
+                            <input type="password" id="confirmPassword" placeholder="Re-enter your password" oninput="checkMatch()">
+                            <button type="button" class="eye-toggle" onclick="toggleEye('confirmPassword','eyeOpen2','eyeClosed2')" title="Show/Hide password">
+                                <svg id="eyeOpen2" viewBox="0 0 24 24">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                                <svg id="eyeClosed2" viewBox="0 0 24 24" style="display:none;">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="match-indicator" id="matchIndicator">
+                            <div class="match-dot"></div>
+                            <span id="matchText"></span>
+                        </div>
+                        <div class="field-error" id="confErr"></div>
+                    </div>
+
+                    <button type="submit" class="btn-submit" id="regBtn">🚀 Create Account</button>
+                </form>
+
+                <div class="form-divider"><span>or</span></div>
+
+                <div class="form-footer">
+                    Already have an account? <a href="login.html" onclick="navigateTo(event,'login.html')">Login here →</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- FOOTER -->
+        <footer>
+            <div class="footer-brand">Word<span>2Vec</span> Simulator</div>
+            <p>© 2025 Word-to-Vector Conversion using Gensim Word2Vec. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script>
+        // === Page Load ===
+        window.addEventListener('load', () => {
+            setTimeout(() => document.getElementById('pageTransition').classList.add('hidden'), 400);
+        });
+
+        // === Particles ===
+        const pc = document.getElementById('particles');
+        for (let i = 0; i < 30; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.left = Math.random() * 100 + '%';
+            p.style.animationDuration = (8 + Math.random() * 12) + 's';
+            p.style.animationDelay = Math.random() * 8 + 's';
+            p.style.width = p.style.height = (2 + Math.random() * 3) + 'px';
+            pc.appendChild(p);
+        }
+
+        // === Navigate ===
+        function navigateTo(e, url) {
+            e.preventDefault();
+            document.getElementById('pageTransition').classList.remove('hidden');
+            setTimeout(() => { window.location.href = url; }, 500);
+        }
+
+        // === Eye Toggle (reusable) ===
+        function toggleEye(inputId, openId, closedId) {
+            const input = document.getElementById(inputId);
+            const eyeOpen = document.getElementById(openId);
+            const eyeClosed = document.getElementById(closedId);
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                eyeOpen.style.display = 'none';
+                eyeClosed.style.display = 'block';
+            } else {
+                input.type = 'password';
+                eyeOpen.style.display = 'block';
+                eyeClosed.style.display = 'none';
+            }
+            input.focus();
+        }
+
+        // === Password Strength ===
+        function checkStrength() {
+            const pw = document.getElementById('password').value;
+            const bars = [
+                document.getElementById('pwb1'),
+                document.getElementById('pwb2'),
+                document.getElementById('pwb3'),
+                document.getElementById('pwb4')
+            ];
+            const label = document.getElementById('pwLabel');
+
+            // Reset all
+            bars.forEach(b => b.className = 'pw-bar');
+            label.textContent = '';
+            label.style.color = 'transparent';
+
+            if (pw.length === 0) return;
+
+            let score = 0;
+            if (pw.length >= 6) score++;
+            if (pw.length >= 10) score++;
+            if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+            if (/[0-9]/.test(pw) && /[^a-zA-Z0-9]/.test(pw)) score++;
+
+            const levels = [
+                { text: '🔴 Weak — Add more characters', color: '#ef4444', cls: 'weak' },
+                { text: '🟡 Fair — Try uppercase & numbers', color: '#f59e0b', cls: 'fair' },
+                { text: '🔵 Good — Almost there!', color: '#22d3ee', cls: 'good' },
+                { text: '🟢 Strong — Excellent password!', color: '#10b981', cls: 'strong' }
+            ];
+
+            const level = levels[score - 1] || levels[0];
+
+            for (let i = 0; i < score; i++) {
+                bars[i].classList.add(level.cls);
+            }
+
+            label.textContent = level.text;
+            label.style.color = level.color;
+        }
+
+        // === Password Match Checker ===
+        function checkMatch() {
+            const pw = document.getElementById('password').value;
+            const cpw = document.getElementById('confirmPassword').value;
+            const indicator = document.getElementById('matchIndicator');
+            const text = document.getElementById('matchText');
+
+            if (!cpw) {
+                indicator.classList.remove('show', 'match', 'no-match');
+                clearErr('confirmPassword', 'confErr');
+                return;
+            }
+
+            indicator.classList.add('show');
+
+            if (pw === cpw) {
+                indicator.classList.add('match');
+                indicator.classList.remove('no-match');
+                text.textContent = '✅ Passwords match';
+                clearErr('confirmPassword', 'confErr');
+                markOk('confirmPassword');
+            } else {
+                indicator.classList.add('no-match');
+                indicator.classList.remove('match');
+                text.textContent = '❌ Passwords do not match';
+                document.getElementById('confirmPassword').classList.remove('input-ok');
+            }
+        }
+
+        // === Validation Helpers ===
+        function showErr(fid, eid, msg) {
+            const field = document.getElementById(fid);
+            field.classList.add('input-error');
+            field.classList.remove('input-ok');
+            const el = document.getElementById(eid);
+            el.textContent = msg; el.style.display = 'block';
+        }
+
+        function clearErr(fid, eid) {
+            const field = document.getElementById(fid);
+            field.classList.remove('input-error');
+            document.getElementById(eid).style.display = 'none';
+        }
+
+        function markOk(fid) {
+            const field = document.getElementById(fid);
+            field.classList.remove('input-error');
+            field.classList.add('input-ok');
+        }
+
+        function hideAlerts() {
+            document.getElementById('errorAlert').style.display = 'none';
+        }
+
+        // === Real-time field validation ===
+        document.getElementById('name').addEventListener('input', function () {
+            if (this.classList.contains('input-error')) clearErr('name', 'nameErr');
+            if (this.value.trim().length >= 2) markOk('name');
+        });
+
+        document.getElementById('email').addEventListener('blur', function () {
+            const val = this.value.trim();
+            const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (val && !emailRe.test(val)) {
+                showErr('email', 'emailErr', 'Please enter a valid email address');
+            } else if (val) {
+                clearErr('email', 'emailErr');
+                markOk('email');
+            }
+        });
+
+        document.getElementById('email').addEventListener('input', function () {
+            if (this.classList.contains('input-error')) clearErr('email', 'emailErr');
+        });
+
+        document.getElementById('password').addEventListener('input', function () {
+            if (this.classList.contains('input-error')) clearErr('password', 'passErr');
+            if (this.value.length >= 6) markOk('password');
+        });
+
+        // === Registration Handler ===
+        function handleRegister(e) {
+            e.preventDefault();
+            hideAlerts();
+
+            const name = document.getElementById('name').value.trim();
+            const email = document.getElementById('email').value.trim().toLowerCase();
+            const password = document.getElementById('password').value;
+            const confirm = document.getElementById('confirmPassword').value;
+            let valid = true;
+
+            // Clear previous
+            clearErr('name', 'nameErr');
+            clearErr('email', 'emailErr');
+            clearErr('password', 'passErr');
+            clearErr('confirmPassword', 'confErr');
+
+            // Validate Name
+            if (!name) {
+                showErr('name', 'nameErr', 'Full name is required');
+                valid = false;
+            } else if (name.length < 2) {
+                showErr('name', 'nameErr', 'Name must be at least 2 characters');
+                valid = false;
+            } else {
+                markOk('name');
+            }
+
+            // Validate Email
+            const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!email) {
+                showErr('email', 'emailErr', 'Email address is required');
+                valid = false;
+            } else if (!emailRe.test(email)) {
+                showErr('email', 'emailErr', 'Please enter a valid email address');
+                valid = false;
+            } else {
+                markOk('email');
+            }
+
+            // Validate Password
+            if (!password) {
+                showErr('password', 'passErr', 'Password is required');
+                valid = false;
+            } else if (password.length < 6) {
+                showErr('password', 'passErr', 'Password must be at least 6 characters');
+                valid = false;
+            } else {
+                markOk('password');
+            }
+
+            // Validate Confirm
+            if (!confirm) {
+                showErr('confirmPassword', 'confErr', 'Please confirm your password');
+                valid = false;
+            } else if (password !== confirm) {
+                showErr('confirmPassword', 'confErr', 'Passwords do not match');
+                valid = false;
+            } else {
+                markOk('confirmPassword');
+            }
+
+            if (!valid) return false;
+
+            // Loading state
+            const btn = document.getElementById('regBtn');
+            btn.classList.add('btn-loading');
+
+            setTimeout(() => {
+                btn.classList.remove('btn-loading');
+
+                // Check duplicate email
+                let users = JSON.parse(localStorage.getItem('w2v_users') || '[]');
+                if (users.find(u => u.email === email)) {
+                    document.getElementById('errorMsg').textContent = '⚠️ An account with this email already exists. Please login instead.';
+                    document.getElementById('errorAlert').style.display = 'flex';
+                    showErr('email', 'emailErr', 'This email is already registered');
+                    return;
+                }
+
+                // Save user
+                users.push({ name, email, password });
+                localStorage.setItem('w2v_users', JSON.stringify(users));
+
+                // Redirect to login page
+                navigateTo({ preventDefault: () => {} }, 'login.html');
+
+            }, 1000);
+
+            return false;
+        }
+    </script>
+</body>
+</html>

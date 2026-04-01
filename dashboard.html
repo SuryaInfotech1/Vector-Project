@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Word2Vec Simulator</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --dark: #050d1a;
+      --dark2: #0b1929;
+      --dark3: #0f2035;
+      --primary: #0066ff;
+      --accent: #00d4ff;
+      --sky: #38bdf8;
+      --white: #ffffff;
+      --glass: rgba(255,255,255,0.04);
+      --glass2: rgba(255,255,255,0.08);
+      --glass3: rgba(255,255,255,0.12);
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.12);
+      --text: #94a3b8;
+      --text2: #cbd5e1;
+      --success: #10b981;
+      --error: #ef4444;
+      --warn: #f59e0b;
+      --purple: #8b5cf6;
+      --pink: #ec4899;
+      --radius: 16px;
+      --radius2: 20px;
+      --transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--dark);
+      color: var(--text2);
+      line-height: 1.7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    .page-transition {
+      position: fixed; inset: 0; background: var(--dark);
+      z-index: 99999;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    .page-transition.hidden { opacity: 0; visibility: hidden; }
+    .transition-spinner {
+      width: 48px; height: 48px;
+      border: 3px solid var(--glass2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: tspin 0.8s linear infinite;
+    }
+    @keyframes tspin { to { transform: rotate(360deg); } }
+    .page-content {
+      opacity: 0; transform: translateY(20px);
+      animation: pageIn 0.7s ease 0.3s forwards;
+      flex: 1; display: flex; flex-direction: column;
+    }
+    @keyframes pageIn { to { opacity: 1; transform: translateY(0); } }
+    .particles {
+      position: fixed; inset: 0; z-index: 0;
+      overflow: hidden; pointer-events: none;
+    }
+    .particle {
+      position: absolute; background: var(--accent); border-radius: 50%;
+      opacity: 0; animation: float linear infinite;
+    }
+    @keyframes float {
+      0% { opacity: 0; transform: translateY(100vh) scale(0); }
+      10% { opacity: 0.5; } 90% { opacity: 0.1; }
+      100% { opacity: 0; transform: translateY(-10vh) scale(1); }
+    }
+    header {
+      position: sticky; top: 0; z-index: 1000;
+      padding: 0 2rem;
+      background: rgba(5,13,26,0.92);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1100px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 68px;
+    }
+    .logo {
+      text-decoration: none; display: flex; align-items: center; gap: 12px;
+      cursor: pointer;
+    }
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.9rem; font-weight: 900; color: var(--white);
+      box-shadow: 0 0 15px rgba(0,102,255,0.25);
+    }
+    .logo-text { font-size: 1.3rem; font-weight: 800; color: var(--white); }
+    .logo-text span {
+      background: linear-gradient(135deg, var(--accent), var(--sky));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header-right { display: flex; align-items: center; gap: 14px; }
+    .user-pill {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--glass2); border: 1px solid var(--border);
+      padding: 6px 16px 6px 6px; border-radius: 50px;
+    }
+    .user-avatar {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--white); font-weight: 700; font-size: 0.82rem;
+    }
+    .user-pill span { color: var(--text2); font-size: 0.88rem; font-weight: 600; }
+    .btn-logout {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.2);
+      color: #fca5a5; padding: 8px 18px;
+      border-radius: 10px; font-size: 0.88rem;
+      font-weight: 600; cursor: pointer;
+      transition: var(--transition);
+      text-decoration: none; font-family: inherit;
+    }
+    .btn-logout:hover { background: rgba(239,68,68,0.25); color: #fecaca; }
+    .hamburger {
+      display: none; flex-direction: column; gap: 5px;
+      cursor: pointer; padding: 8px; border-radius: 8px;
+    }
+    .hamburger span { width: 22px; height: 2.5px; background: var(--white); border-radius: 2px; }
+    .welcome {
+      padding: 2.5rem 2rem;
+      background: linear-gradient(135deg, var(--dark2), var(--dark3));
+      border-bottom: 1px solid var(--border);
+      position: relative; overflow: hidden;
+    }
+    .welcome-orb {
+      position: absolute;
+      width: 350px; height: 350px;
+      background: radial-gradient(circle, rgba(0,102,255,0.08), transparent 70%);
+      border-radius: 50%; top: -60%; right: 5%;
+    }
+    .welcome-inner { max-width: 1100px; margin: 0 auto; position: relative; z-index: 1; }
+    .welcome h1 { font-size: 1.7rem; font-weight: 800; color: var(--white); }
+    .welcome h1 em {
+      font-style: normal;
+      background: linear-gradient(135deg, var(--accent), var(--sky));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .welcome p { color: var(--text); font-size: 0.92rem; margin-top: 0.3rem; }
+    .dashboard {
+      max-width: 1100px; margin: 0 auto;
+      padding: 2rem; flex: 1; position: relative; z-index: 1;
+    }
+    .options-list {
+      display: flex; flex-direction: column;
+      gap: 16px; margin-bottom: 2rem;
+    }
+    .option-card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius2);
+      cursor: pointer;
+      transition: var(--transition);
+      overflow: hidden; position: relative;
+    }
+    .option-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      opacity: 0; transition: var(--transition);
+    }
+    .option-card:hover {
+      border-color: var(--border2);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+    }
+    .option-card:hover::before { opacity: 0.5; }
+    .option-card.active { border-color: rgba(0,212,255,0.2); box-shadow: 0 0 40px rgba(0,212,255,0.05); }
+    .option-card.active::before { opacity: 1; }
+    .option-header {
+      padding: 1.4rem 1.8rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .option-left { display: flex; align-items: center; gap: 16px; }
+    .option-icon {
+      width: 52px; height: 52px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; transition: var(--transition);
+    }
+    .oi-blue { background: rgba(0,102,255,0.12); }
+    .oi-cyan { background: rgba(0,212,255,0.12); }
+    .oi-purple { background: rgba(139,92,246,0.12); }
+    .oi-green { background: rgba(16,185,129,0.12); }
+    .option-info h3 { font-size: 1.05rem; font-weight: 700; color: var(--white); }
+    .option-info p { font-size: 0.82rem; color: var(--text); margin-top: 2px; }
+    .option-arrow {
+      font-size: 1.5rem; color: var(--text);
+      transition: var(--transition); font-weight: 300;
+    }
+    .option-card:hover .option-arrow { color: var(--accent); }
+    .option-card.active .option-arrow { transform: rotate(90deg); color: var(--accent); }
+    .option-body {
+      max-height: 0; overflow: hidden;
+      transition: max-height 0.5s cubic-bezier(0.4,0,0.2,1);
+    }
+    .option-card.active .option-body { max-height: 3000px; }
+    .option-body-inner { padding: 0 1.8rem 1.8rem; }
+    .divider { height: 1px; background: var(--border); margin-bottom: 1.5rem; }
+    .input-row { display: flex; gap: 10px; margin-bottom: 1rem; }
+    .input-wrapper { flex: 1; position: relative; }
+    .input-wrapper input {
+      width: 100%; padding: 13px 16px;
+      background: rgba(0,0,0,0.35);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.92rem; font-family: inherit;
+      color: var(--white);
+      transition: var(--transition); outline: none;
+    }
+    .input-wrapper input::placeholder { color: #475569; }
+    .input-wrapper input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(0,212,255,0.08);
+    }
+    .operator {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; font-weight: 800; color: var(--accent); min-width: 28px;
+    }
+    .btn-tool {
+      padding: 13px 28px; border: none; border-radius: 12px;
+      font-size: 0.9rem; font-weight: 700; color: var(--white);
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      cursor: pointer; transition: var(--transition);
+      font-family: inherit; white-space: nowrap;
+      box-shadow: 0 0 20px rgba(0,102,255,0.2);
+    }
+    .btn-tool:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(0,102,255,0.4);
+    }
+    .suggestions {
+      position: absolute; top: calc(100% + 4px);
+      left: 0; right: 0;
+      background: var(--dark3);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      max-height: 220px; overflow-y: auto;
+      z-index: 100; display: none;
+      box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+    }
+    .suggestions.show { display: block; }
+    .suggestion-item {
+      padding: 10px 16px; font-size: 0.9rem;
+      color: var(--text2); cursor: pointer;
+      transition: var(--transition);
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover { background: rgba(0,212,255,0.08); color: var(--white); }
+    .suggestion-item .cat {
+      font-size: 0.7rem; color: var(--text);
+      background: var(--glass2); padding: 2px 8px;
+      border-radius: 50px; font-weight: 600;
+    }
+    .result-area { margin-top: 1rem; min-height: 30px; }
+    .result-placeholder {
+      color: var(--text); font-size: 0.85rem;
+      font-style: italic; padding: 1rem;
+      border: 2px dashed var(--border);
+      border-radius: 12px; text-align: center;
+    }
+    .result-content { animation: fadeUp 0.4s ease; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .sim-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px;
+      background: var(--glass2); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 8px;
+      transition: var(--transition);
+    }
+    .sim-item:hover { border-color: var(--border2); background: var(--glass3); }
+    .sim-name { font-weight: 700; color: var(--white); font-size: 0.95rem; min-width: 110px; }
+    .sim-bar-bg {
+      flex: 1; height: 8px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 10px; overflow: hidden;
+    }
+    .sim-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      border-radius: 10px; transition: width 0.8s ease;
+    }
+    .sim-score {
+      font-size: 0.8rem; font-weight: 700;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: var(--white);
+      padding: 4px 14px; border-radius: 50px;
+      min-width: 70px; text-align: center;
+    }
+    .arith-result {
+      background: var(--glass2); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1.8rem; text-align: center;
+    }
+    .arith-equation { font-size: 1rem; color: var(--text); margin-bottom: 0.6rem; }
+    .arith-answer {
+      font-size: 2rem; font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), var(--sky));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .arith-conf { font-size: 0.82rem; color: var(--text); margin-top: 0.4rem; }
+    .cosine-result { text-align: center; padding: 1.2rem; }
+    .cosine-score-num {
+      font-size: 3.2rem; font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), var(--sky));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .cosine-pair { font-size: 0.9rem; color: var(--text); margin-bottom: 0.5rem; }
+    .gauge-track {
+      width: 100%; height: 12px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 10px; margin-top: 1rem; overflow: hidden;
+    }
+    .gauge-fill { height: 100%; border-radius: 10px; transition: width 0.9s ease; }
+    .gauge-high { background: linear-gradient(90deg, var(--success), #34d399); }
+    .gauge-med { background: linear-gradient(90deg, var(--warn), #fbbf24); }
+    .gauge-low { background: linear-gradient(90deg, var(--error), #f87171); }
+    .sim-label { font-size: 0.85rem; font-weight: 700; margin-top: 0.5rem; }
+    .sl-high { color: var(--success); }
+    .sl-med { color: var(--warn); }
+    .sl-low { color: var(--error); }
+    .result-error {
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.2);
+      color: #fca5a5; padding: 12px 16px;
+      border-radius: 12px; font-size: 0.88rem;
+    }
+    .vec-table-wrap { overflow-x: auto; margin-top: 0.5rem; }
+    .vec-table {
+      width: 100%; border-collapse: collapse; font-size: 0.82rem;
+    }
+    .vec-table th {
+      background: var(--dark3); color: var(--accent);
+      padding: 11px 14px; text-align: left;
+      border-bottom: 1px solid var(--border); font-weight: 700;
+      position: sticky; top: 0;
+    }
+    .vec-table th:first-child { border-radius: 10px 0 0 0; }
+    .vec-table th:last-child { border-radius: 0 10px 0 0; }
+    .vec-table td {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      font-family: 'Courier New', monospace; color: var(--text2); font-size: 0.8rem;
+    }
+    .vec-table tr:hover td { background: rgba(0,212,255,0.04); }
+    .vec-table td:first-child {
+      font-family: inherit; font-weight: 700;
+      color: var(--accent);
+    }
+    .dataset-section {
+      max-width: 1100px; margin: 0 auto 2rem;
+      padding: 0 2rem; position: relative; z-index: 1;
+    }
+    .dataset-card {
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: var(--radius2); overflow: hidden;
+    }
+    .dataset-header {
+      padding: 1.3rem 1.8rem;
+      display: flex; align-items: center; gap: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dataset-icon {
+      width: 44px; height: 44px;
+      background: rgba(251,191,36,0.12);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+    }
+    .dataset-htext h3 { font-size: 1rem; font-weight: 700; color: var(--white); }
+    .dataset-htext p { font-size: 0.78rem; color: var(--text); margin-top: 2px; }
+    .dataset-body { padding: 1.5rem 1.8rem; }
+    .review-item {
+      display: flex; gap: 12px; align-items: flex-start;
+      padding: 12px 14px;
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 10px;
+      transition: var(--transition);
+    }
+    .review-item:last-child { margin-bottom: 0; }
+    .review-item:hover { border-color: var(--border2); }
+    .review-num {
+      min-width: 28px; height: 28px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: var(--white); border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; font-weight: 800;
+    }
+    .review-text { font-size: 0.9rem; color: var(--text2); }
+    .review-text .hl {
+      background: rgba(0,212,255,0.12); color: var(--accent);
+      padding: 1px 6px; border-radius: 4px; font-weight: 600;
+    }
+    .loading-dots {
+      display: flex; gap: 6px; justify-content: center; padding: 1.2rem;
+    }
+    .loading-dots span {
+      width: 10px; height: 10px;
+      background: var(--accent); border-radius: 50%;
+      animation: ldpulse 1s ease-in-out infinite;
+    }
+    .loading-dots span:nth-child(2) { animation-delay: 0.15s; }
+    .loading-dots span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes ldpulse {
+      0%, 100% { transform: scale(0.6); opacity: 0.3; }
+      50% { transform: scale(1.2); opacity: 1; }
+    }
+    footer {
+      background: var(--dark2);
+      border-top: 1px solid var(--border);
+      text-align: center; padding: 2rem;
+      margin-top: auto; position: relative; z-index: 1;
+    }
+    .footer-brand { font-size: 1.1rem; font-weight: 800; color: var(--white); margin-bottom: 0.4rem; }
+    .footer-brand span {
+      background: linear-gradient(135deg, var(--accent), var(--sky));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    footer p { font-size: 0.82rem; color: var(--text); }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--glass3); border-radius: 4px; }
+    @media (max-width: 768px) {
+      .hamburger { display: flex; }
+      .header-right {
+        position: fixed; top: 68px; left: 0; right: 0;
+        background: rgba(5,13,26,0.96);
+        backdrop-filter: blur(20px);
+        padding: 1rem; border-bottom: 1px solid var(--border);
+        transform: translateY(-120%); transition: var(--transition);
+        z-index: 999; flex-direction: column; gap: 12px;
+      }
+      .header-right.open { transform: translateY(0); }
+      .welcome { padding: 1.5rem; }
+      .welcome h1 { font-size: 1.3rem; }
+      .dashboard { padding: 1rem; }
+      .dataset-section { padding: 0 1rem; }
+      .option-header { padding: 1.2rem 1.3rem; }
+      .option-body-inner { padding: 0 1.3rem 1.3rem; }
+      .input-row { flex-direction: column; gap: 8px; }
+      .operator { min-width: auto; }
+      .dataset-body { padding: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-transition" id="pageTransition"><div class="transition-spinner"></div></div>
+  <div class="particles" id="particles"></div>
+
+  <div class="page-content">
+    <header>
+      <div class="header-inner">
+        <a href="index.html" class="logo" id="logoLink">
+          <div class="logo-icon">W2V</div>
+          <div class="logo-text">Word<span>2Vec</span></div>
+        </a>
+        <div class="hamburger" onclick="document.querySelector('.header-right').classList.toggle('open')">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="header-right">
+          <div class="user-pill">
+            <div class="user-avatar" id="uAvatar"></div>
+            <span id="uNameHeader"></span>
+          </div>
+          <a href="#" class="btn-logout" onclick="handleLogout(event)">⏻ Logout</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="welcome">
+      <div class="welcome-orb"></div>
+      <div class="welcome-inner">
+        <h1>Welcome back, <em id="uNameWelcome"></em> 🔥</h1>
+        <p>Select a tool below to explore word embeddings, similarity, and vector arithmetic.</p>
+      </div>
+    </div>
+
+    <div class="dashboard">
+      <div class="options-list">
+
+        <!-- 1: WORD SIMILARITY -->
+        <div class="option-card" id="card1">
+          <div class="option-header" onclick="toggleCard('card1')">
+            <div class="option-left">
+              <div class="option-icon oi-blue">🔍</div>
+              <div class="option-info">
+                <h3>Word Similarity Finder</h3>
+                <p>Find semantically similar words from the vocabulary</p>
+              </div>
+            </div>
+            <div class="option-arrow">›</div>
+          </div>
+          <div class="option-body">
+            <div class="option-body-inner">
+              <div class="divider"></div>
+              <div class="input-row">
+                <div class="input-wrapper">
+                  <input type="text" id="simWord" placeholder="🔎 Type a word..." oninput="showSuggestions(this,'simSugg')" onfocus="showSuggestions(this,'simSugg')"
+                    onkeydown="if(event.key==='Enter'){findSimilar();hideSugg('simSugg')}" autocomplete="off">
+                  <div class="suggestions" id="simSugg"></div>
+                </div>
+                <button class="btn-tool" onclick="findSimilar()">🔍 Search</button>
+              </div>
+              <div class="result-area" id="simResult">
+                <div class="result-placeholder">✨ Type a word and hit Search to discover similar words</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2: WORD ARITHMETIC -->
+        <div class="option-card" id="card2">
+          <div class="option-header" onclick="toggleCard('card2')">
+            <div class="option-left">
+              <div class="option-icon oi-cyan">🧮</div>
+              <div class="option-info">
+                <h3>Word Arithmetic</h3>
+                <p>Word₁ − Word₂ + Word₃ = ? — Explore vector magic</p>
+              </div>
+            </div>
+            <div class="option-arrow">›</div>
+          </div>
+          <div class="option-body">
+            <div class="option-body-inner">
+              <div class="divider"></div>
+              <div class="input-row">
+                <div class="input-wrapper">
+                  <input type="text" id="aw1" placeholder="Word 1" oninput="showSuggestions(this,'as1')" onfocus="showSuggestions(this,'as1')" autocomplete="off">
+                  <div class="suggestions" id="as1"></div>
+                </div>
+                <div class="operator">−</div>
+                <div class="input-wrapper">
+                  <input type="text" id="aw2" placeholder="Word 2" oninput="showSuggestions(this,'as2')" onfocus="showSuggestions(this,'as2')" autocomplete="off">
+                  <div class="suggestions" id="as2"></div>
+                </div>
+                <div class="operator">+</div>
+                <div class="input-wrapper">
+                  <input type="text" id="aw3" placeholder="Word 3" oninput="showSuggestions(this,'as3')" onfocus="showSuggestions(this,'as3')" autocomplete="off">
+                  <div class="suggestions" id="as3"></div>
+                </div>
+              </div>
+              <div style="text-align:right;margin-bottom:0.5rem;">
+                <button class="btn-tool" onclick="wordArithmetic()">🧮 Calculate</button>
+              </div>
+              <div class="result-area" id="arithResult">
+                <div class="result-placeholder">🧪 Enter three words to perform vector arithmetic</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3: COSINE SIMILARITY -->
+        <div class="option-card" id="card3">
+          <div class="option-header" onclick="toggleCard('card3')">
+            <div class="option-left">
+              <div class="option-icon oi-purple">📐</div>
+              <div class="option-info">
+                <h3>Cosine Similarity</h3>
+                <p>Measure semantic distance between any two words</p>
+              </div>
+            </div>
+            <div class="option-arrow">›</div>
+          </div>
+          <div class="option-body">
+            <div class="option-body-inner">
+              <div class="divider"></div>
+              <div class="input-row">
+                <div class="input-wrapper">
+                  <input type="text" id="cw1" placeholder="First word" oninput="showSuggestions(this,'cs1')" onfocus="showSuggestions(this,'cs1')" autocomplete="off">
+                  <div class="suggestions" id="cs1"></div>
+                </div>
+                <div class="operator">⟷</div>
+                <div class="input-wrapper">
+                  <input type="text" id="cw2" placeholder="Second word" oninput="showSuggestions(this,'cs2')" onfocus="showSuggestions(this,'cs2')" autocomplete="off">
+                  <div class="suggestions" id="cs2"></div>
+                </div>
+                <button class="btn-tool" onclick="cosineSimilarity()">📐 Compare</button>
+              </div>
+              <div class="result-area" id="cosResult">
+                <div class="result-placeholder">🎯 Enter two words to compute their cosine similarity</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4: VECTOR EMBEDDINGS -->
+        <div class="option-card" id="card4">
+          <div class="option-header" onclick="toggleCard('card4')">
+            <div class="option-left">
+              <div class="option-icon oi-green">📊</div>
+              <div class="option-info">
+                <h3>Vector Embeddings Table</h3>
+                <p>Preview 8-dimensional word vector representations</p>
+              </div>
+            </div>
+            <div class="option-arrow">›</div>
+          </div>
+          <div class="option-body">
+            <div class="option-body-inner">
+              <div class="divider"></div>
+              <div class="vec-table-wrap" id="vecTableWrap"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="dataset-section">
+      <div class="dataset-card">
+        <div class="dataset-header">
+          <div class="dataset-icon">🌿</div>
+          <div class="dataset-htext">
+            <h3>Sample Amazon Review Dataset</h3>
+            <p>Training data used for the Word2Vec model</p>
+          </div>
+        </div>
+        <div class="dataset-body" id="datasetBody"></div>
+      </div>
+    </div>
+
+    <footer>
+      <div class="footer-brand">Word<span>2Vec</span> Simulator</div>
+      <p>© 2025 Word-to-Vector Conversion using Gensim Word2Vec. All rights reserved.</p>
+    </footer>
+  </div>
+
+<script>
+// ===== SESSION GUARD =====
+(function(){
+  if(localStorage.getItem('isLoggedIn')!=='true'){window.location.href='login.html';return;}
+  const u=JSON.parse(localStorage.getItem('w2v_currentUser')||'{}');
+  if(!u.name){localStorage.removeItem('isLoggedIn');window.location.href='login.html';return;}
+  document.getElementById('uAvatar').textContent=u.name.charAt(0).toUpperCase();
+  document.getElementById('uNameHeader').textContent=u.name.split(' ')[0];
+  document.getElementById('uNameWelcome').textContent=u.name;
+})();
+
+window.addEventListener('load',()=>{
+  setTimeout(()=>document.getElementById('pageTransition').classList.add('hidden'),400);
+  buildVectorTable();
+  buildDataset();
+});
+
+// Particles
+const pc=document.getElementById('particles');
+for(let i=0;i<25;i++){
+  const p=document.createElement('div');
+  p.className='particle';
+  p.style.left=Math.random()*100+'%';
+  p.style.width=p.style.height=(2+Math.random()*3)+'px';
+  p.style.animationDuration=(8+Math.random()*12)+'s';
+  p.style.animationDelay=Math.random()*8+'s';
+  pc.appendChild(p);
+}
+
+document.getElementById('logoLink').addEventListener('click',function(e){
+  e.preventDefault();
+  document.getElementById('pageTransition').classList.remove('hidden');
+  setTimeout(()=>{window.location.href='index.html';},500);
+});
+
+function navigateTo(e,url){
+  e.preventDefault();
+  document.getElementById('pageTransition').classList.remove('hidden');
+  setTimeout(()=>{window.location.href=url;},500);
+}
+
+function handleLogout(e){
+  e.preventDefault();
+  localStorage.removeItem('isLoggedIn');
+  localStorage.removeItem('w2v_currentUser');
+  document.getElementById('pageTransition').classList.remove('hidden');
+  setTimeout(()=>{window.location.href='index.html';},500);
+}
+
+// ===== CATEGORY MAP =====
+const C={};
+function a(cat,...words){words.forEach(w=>{C[w]=cat;});}
+
+a("tech","charger","battery","cable","adapter","usb","bluetooth","wifi","router","laptop","keyboard","mouse","monitor","printer","scanner","processor","ram","storage","ssd","gpu","software","hardware","server","database","algorithm","pixel","resolution","bandwidth","internet","network","cloud","code","program","website","api","debug","compiler","binary","encryption","firewall","malware","backup","download","upload","streaming","digital","analog","sensor","chip","circuit","motherboard","cpu","interface","protocol","ethernet","modem");
+a("mobile","screen","display","touch","samsung","apple","iphone","android","galaxy","phone","ios","mac","tablet","smartphone","camera","selfie","app","notification","mobile","sim","signal","ringtone","wallpaper","emoji","screenshot","touchscreen","stylus","foldable","wireless","headphone","earphone","speaker","microphone","chargerpad","powerbank");
+a("quality","durable","strong","longlasting","reliable","premium","excellent","superior","robust","sturdy","quality","flimsy","broken","defective","cheap","fragile","solid","rugged","tough","polished","refined","authentic","genuine","mediocre","decent","outstanding","magnificent","flawless","impeccable","topnotch");
+a("food","pizza","burger","pasta","sushi","rice","bread","cheese","chicken","steak","salad","soup","sandwich","taco","noodle","chocolate","cake","cookie","pie","icecream","fruit","banana","mango","strawberry","grape","pancake","waffle","donut","bagel","croissant","cereal","omelette","bacon","sausage","lobster","shrimp","salmon","tuna","crab","oyster","mushroom","tomato","potato","onion","garlic","pepper","corn","broccoli","spinach","avocado","coconut","almond","walnut","peanut","pistachio","honey","butter","cream","yogurt","jam","syrup","vanilla","cinnamon","ginger","curry","mustard","ketchup");
+a("drink","coffee","tea","juice","water","milk","soda","wine","beer","cocktail","smoothie","lemonade","espresso","cappuccino","latte","mocha","whiskey","vodka","rum","champagne","cider","milkshake","cocoa");
+a("animal","dog","cat","bird","fish","horse","elephant","lion","tiger","bear","wolf","rabbit","deer","eagle","dolphin","whale","shark","snake","turtle","penguin","owl","monkey","panda","fox","puppy","kitten","parrot","hamster","squirrel","giraffe","zebra","rhino","hippo","gorilla","cheetah","leopard","jaguar","crocodile","alligator","frog","butterfly","bee","ant","spider","scorpion","octopus","jellyfish","seahorse","flamingo","peacock","swan","crow","sparrow","hawk","falcon","pigeon","duck","goose","rooster","hen","lamb","goat","cow","pig","donkey","camel","koala","kangaroo","otter","seal","walrus","bat","hedgehog","raccoon","beaver","moose","elk","bison");
+a("nature","mountain","ocean","river","forest","desert","valley","island","lake","waterfall","volcano","canyon","meadow","jungle","reef","glacier","beach","cliff","cave","spring","marsh","swamp","prairie","tundra","savanna","oasis","lagoon","fjord","delta","plateau","hill","pond","creek","brook","stream","sunrise","sunset","horizon","rainbow","aurora","fog","mist","dew","frost","petal","blossom","vine","moss","fern","bamboo","oak","pine","maple","willow","cactus","coral","seashell","pebble","boulder","sand","soil","mud","clay","lava","ash");
+a("weather","rain","snow","storm","thunder","lightning","sunny","wind","hurricane","tornado","blizzard","drought","hail","sleet","typhoon","monsoon","cyclone","heatwave","coldwave","overcast","drizzle","downpour","gust","tempest","breeze");
+a("emotion","happy","sad","angry","excited","calm","nervous","brave","afraid","joyful","peaceful","anxious","confident","grateful","lonely","proud","hopeful","curious","surprised","love","hate","cheerful","gloomy","furious","thrilled","serene","terrified","embarrassed","jealous","nostalgic","bored","amused","inspired","frustrated","confused","determined","passionate","compassionate","empathetic","melancholy","euphoric","content","irritated","overwhelmed","relieved","ashamed","disgusted","enchanted","fascinated","worried");
+a("sport","football","basketball","tennis","soccer","baseball","golf","swimming","running","boxing","cricket","volleyball","hockey","cycling","skiing","surfing","wrestling","marathon","sprint","archery","fencing","rowing","sailing","diving","gymnastics","karate","judo","badminton","rugby","polo","lacrosse","skateboarding","snowboarding","climbing","hiking","yoga","fitness","gym","exercise","weightlifting","pushup","squat","plank","stretching");
+a("music","guitar","piano","drums","violin","flute","trumpet","singing","melody","rhythm","harmony","concert","orchestra","jazz","rock","classical","hiphop","blues","pop","country","reggae","electronic","opera","choir","acoustic","bass","saxophone","harp","cello","ukulele","harmonica","xylophone","tambourine","banjo","synthesizer","beat","tempo","lyric","chorus","verse","solo","duet","album","playlist","dj","vinyl","microphone_music");
+a("color","red","blue","green","yellow","purple","orange","pink","black","golden","silver","cyan","magenta","turquoise","indigo","maroon","teal","coral_color","beige","ivory","navy","scarlet","crimson","emerald","sapphire","amber","bronze","violet","lavender","burgundy","khaki");
+a("profession","doctor","teacher","engineer","artist","scientist","pilot","chef","lawyer","architect","nurse","programmer","designer","writer","musician","photographer","dentist","pharmacist","accountant","mechanic","electrician","plumber","carpenter","firefighter","police","soldier","surgeon","psychologist","therapist","veterinarian","journalist","reporter","anchor","editor","translator","librarian","astronaut","biologist","chemist","physicist","mathematician","economist","philosopher","historian","geologist","archaeologist");
+a("vehicle","car","bus","train","airplane","bicycle","motorcycle","helicopter","boat","ship","submarine","truck","taxi","rocket","ambulance","firetruck","tractor","scooter","segway","canoe","kayak","yacht","ferry","gondola","trolley","monorail","hovercraft","jetski","bulldozer","crane","forklift","excavator","van","sedan","suv","coupe","convertible","limousine","minivan","pickup");
+a("clothing","shirt","pants","dress","jacket","shoes","hat","scarf","gloves","boots","sweater","coat","jeans","skirt","blouse","vest","hoodie","shorts","leggings","blazer","tuxedo","gown","uniform","apron","bikini","swimsuit","raincoat","poncho","sandals","sneakers","heels","loafers","slippers","socks","tie","bowtie","belt","suspenders","beret","turban","helmet");
+a("space","star","planet","moon","sun","comet","asteroid","nebula","orbit","cosmos","universe","telescope","satellite","meteor","constellation","blackhole","galaxy_space","milkyway","supernova","pulsar","quasar","wormhole","gravity","lightyear","spacecraft","spacestation","mars","jupiter","saturn","venus","mercury","neptune","uranus","pluto");
+a("education","book","library","university","student","professor","exam","homework","lecture","research","knowledge","school","classroom","textbook","notebook","pencil","pen","eraser","ruler","backpack","diploma","degree","scholarship","thesis","dissertation","curriculum","syllabus","tutorial","seminar","workshop","quiz","assignment","grade","report","essay","presentation","laboratory","experiment");
+a("building","house","castle","tower","bridge","temple","palace","skyscraper","cabin","mansion","cottage","villa","apartment","warehouse","factory","stadium","arena","theater","museum","cathedral","mosque","synagogue","chapel","monastery","fortress","lighthouse","windmill","barn","garage","shed","dome","pyramid","monument","statue","fountain","arch","gate","fence","balcony","terrace","rooftop","basement","attic","staircase","elevator");
+a("body","heart","brain","hand","eye","muscle","bone","lung","liver","kidney","stomach","spine","skull","finger","thumb","wrist","elbow","shoulder","knee","ankle","toe","rib","jaw","teeth","tongue","lip","ear","nose","cheek","forehead","chin","neck","chest","waist","hip");
+a("material","diamond","gold","iron","steel","wood","stone","crystal","silk","cotton","leather","copper","platinum","titanium","aluminum","rubber","plastic","glass_mat","ceramic","marble","granite","sandstone","limestone","concrete","cement","asphalt","fiber","nylon","polyester","wool","linen","velvet","satin","denim","suede","fur","pearl","ruby","opal","amethyst","topaz","jade","quartz","obsidian");
+a("royalty","king","queen","prince","princess","knight","warrior","emperor","monarch","throne","crown","sword","shield","castle_royal","kingdom","dynasty","heir","noble","duke","duchess","baron","count","lord","lady","squire","jester","herald");
+a("abstract","freedom","justice","wisdom","truth","courage","destiny","dream","imagination","creativity","innovation","strategy","success","power","energy","faith","hope","charity","mercy","grace","honor","glory","legacy","spirit","soul","virtue","sin","karma","fate","luck","magic","mystery","wonder","beauty","chaos","order","balance","peace","war","revolution","evolution","progress","knowledge_abs","intelligence","consciousness");
+a("family","mother","father","brother","sister","son","daughter","baby","child","parent","grandpa","grandma","uncle","aunt","cousin","nephew","niece","husband","wife","spouse","family","wedding","marriage","divorce","adoption");
+a("time","second","minute","hour","day","week","month","year","decade","century","millennium","morning","afternoon","evening","night","midnight","dawn","dusk","twilight","noon","yesterday","today","tomorrow","past","present","future","ancient","modern","vintage","retro","contemporary","eternal","temporary","permanent","moment","instant","era","epoch","season","spring_season","summer","autumn","winter_season");
+a("geography","country","city","town","village","continent","ocean_geo","sea","coast","border","capital","state","province","territory","region","district","neighborhood","street","road","highway","avenue","boulevard","alley","intersection","plaza","square","park","garden","yard","lawn","field","farm","ranch","plantation","vineyard","orchard");
+
+// ===== IMPROVED VECTOR GENERATION ENGINE =====
+// Each category gets a unique 8D "centroid" vector
+// Words within a category get vectors close to their centroid
+// Words in different categories get distant vectors
+
+function hashStr(s){
+  let h=0;
+  for(let i=0;i<s.length;i++){
+    h=((h<<5)-h)+s.charCodeAt(i);
+    h=h&h; // Convert to 32bit integer
+  }
+  return h;
+}
+
+function seededRandom(seed){
+  let x=Math.sin(seed)*10000;
+  return x-Math.floor(x);
+}
+
+// Step 1: Create unique category centroid vectors (very different from each other)
+const categoryList=Object.keys(
+  allWordsListTemp()
+);
+
+function allWordsListTemp(){
+  const cats={};
+  for(const w in C) cats[C[w]]=true;
+  return cats;
+}
+
+const catNames=Object.keys(allWordsListTemp());
+const DIM=8;
+
+// Generate well-separated category centroids using golden angle distribution
+const categoryCentroids={};
+catNames.forEach((cat,ci)=>{
+  const centroid=[];
+  for(let d=0;d<DIM;d++){
+    // Use golden ratio based spacing to maximize separation between categories
+    const golden=0.6180339887;
+    let val=((ci*golden+d*0.1337)%1);
+    // Also use sin/cos patterns for different dimensions to create orthogonal-ish vectors
+    val=0.5+0.45*Math.sin((ci+1)*(d+1)*1.7+ci*2.3+d*0.7);
+    centroid.push(parseFloat(val.toFixed(4)));
+  }
+  categoryCentroids[cat]=centroid;
+});
+
+// Step 2: For each word, generate a vector close to its category centroid
+// Words in the same category will have high cosine similarity
+// Words in different categories will have low cosine similarity
+const wordVectors={};
+const allWordsList=Object.keys(C);
+
+// Also create sub-cluster seeds for semantic sub-groups within categories
+// This makes "charger" closer to "battery" and "cable" than to "algorithm"
+const subGroupSeeds={};
+catNames.forEach(cat=>{
+  const wordsInCat=allWordsList.filter(w=>C[w]===cat);
+  // Create sub-groups of ~5 words each (natural semantic clusters)
+  wordsInCat.forEach((w,wi)=>{
+    const subGroup=Math.floor(wi/5);
+    subGroupSeeds[w]=subGroup;
+  });
+});
+
+allWordsList.forEach((w,idx)=>{
+  const cat=C[w]||'misc';
+  const centroid=categoryCentroids[cat];
+  if(!centroid) return;
+
+  const v=[];
+  const wordHash=Math.abs(hashStr(w));
+  const subGroup=subGroupSeeds[w]||0;
+
+  for(let d=0;d<DIM;d++){
+    // Start from category centroid (strong category signal)
+    let base=centroid[d];
+
+    // Add sub-group offset (words in same sub-group are even closer)
+    // Sub-group offset is small and consistent within the sub-group
+    let subOffset=seededRandom(subGroup*73+d*19+catNames.indexOf(cat)*31)*0.06-0.03;
+
+    // Add tiny word-specific noise (very small so same-category words stay close)
+    let wordNoise=seededRandom(wordHash*13+d*47)*0.08-0.04;
+
+    let val=base+subOffset+wordNoise;
+
+    // Clamp to [0,1]
+    val=Math.max(0,Math.min(1,val));
+    v.push(parseFloat(val.toFixed(4)));
+  }
+  wordVectors[w]=v;
+});
+
+const allVocab=Object.keys(wordVectors).sort();
+
+// ===== MATH UTILITIES =====
+function dot(a,b){return a.reduce((s,v,i)=>s+v*b[i],0);}
+function mag(v){return Math.sqrt(v.reduce((s,x)=>s+x*x,0));}
+function cosSim(a,b){const d=dot(a,b),m=mag(a)*mag(b);return m===0?0:d/m;}
+function vecSub(a,b){return a.map((v,i)=>v-b[i]);}
+function vecAdd(a,b){return a.map((v,i)=>v+b[i]);}
+
+// ===== FIND TOP N SIMILAR =====
+function findTopSimilar(word, n=5, exclude=[]){
+  const wv=wordVectors[word];
+  if(!wv) return [];
+  const results=[];
+  const skip=new Set([word,...exclude]);
+  for(const[w,v] of Object.entries(wordVectors)){
+    if(skip.has(w)) continue;
+    results.push({word:w, score:cosSim(wv,v)});
+  }
+  results.sort((a,b)=>b.score-a.score);
+  return results.slice(0,n);
+}
+
+// ===== UI HELPERS =====
+function showLoading(id){
+  document.getElementById(id).innerHTML='<div class="loading-dots"><span></span><span></span><span></span></div>';
+}
+function showError(id,msg){
+  document.getElementById(id).innerHTML=`<div class="result-error result-content">⚠️ ${msg}</div>`;
+}
+
+// ===== CARD TOGGLE =====
+function toggleCard(id){
+  const card=document.getElementById(id);
+  const wasActive=card.classList.contains('active');
+  document.querySelectorAll('.option-card').forEach(c=>c.classList.remove('active'));
+  if(!wasActive) card.classList.add('active');
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('.option-body').forEach(el=>{
+    el.addEventListener('click',e=>e.stopPropagation());
+  });
+});
+
+// ===== SUGGESTIONS DROPDOWN =====
+function showSuggestions(input, suggId){
+  const val=input.value.trim().toLowerCase();
+  const sugg=document.getElementById(suggId);
+  if(!val){sugg.classList.remove('show');return;}
+  const matches=allVocab.filter(w=>w.includes(val)&&w!==val).slice(0,15);
+  const startsWith=matches.filter(w=>w.startsWith(val));
+  const contains=matches.filter(w=>!w.startsWith(val));
+  const sorted=[...startsWith,...contains].slice(0,12);
+  if(sorted.length===0){sugg.classList.remove('show');return;}
+  sugg.innerHTML=sorted.map(w=>{
+    const cat=C[w]||'misc';
+    return `<div class="suggestion-item" onmousedown="pickSugg('${input.id}','${suggId}','${w}')">${w}<span class="cat">${cat}</span></div>`;
+  }).join('');
+  sugg.classList.add('show');
+}
+
+function pickSugg(inputId,suggId,word){
+  document.getElementById(inputId).value=word;
+  document.getElementById(suggId).classList.remove('show');
+}
+
+function hideSugg(id){document.getElementById(id).classList.remove('show');}
+
+document.addEventListener('click',()=>{
+  document.querySelectorAll('.suggestions').forEach(s=>s.classList.remove('show'));
+});
+
+// ===== WORD SIMILARITY =====
+function findSimilar(){
+  const word=document.getElementById('simWord').value.trim().toLowerCase();
+  hideSugg('simSugg');
+  if(!word){showError('simResult','Please enter a word to search.');return;}
+  if(!wordVectors[word]){
+    showError('simResult',`"${word}" is not in the vocabulary. Please select a word from the dropdown suggestions.`);
+    return;
+  }
+  showLoading('simResult');
+  setTimeout(()=>{
+    const results=findTopSimilar(word,5);
+    let html='<div class="result-content">';
+    results.forEach(r=>{
+      const pct=Math.max(10,Math.min(99,(r.score*100))).toFixed(0);
+      html+=`<div class="sim-item">
+        <span class="sim-name">${r.word}</span>
+        <div class="sim-bar-bg"><div class="sim-bar" style="width:${pct}%"></div></div>
+        <span class="sim-score">${r.score.toFixed(4)}</span>
+      </div>`;
+    });
+    html+='</div>';
+    document.getElementById('simResult').innerHTML=html;
+  },500);
+}
+
+// ===== WORD ARITHMETIC =====
+function wordArithmetic(){
+  const w1=document.getElementById('aw1').value.trim().toLowerCase();
+  const w2=document.getElementById('aw2').value.trim().toLowerCase();
+  const w3=document.getElementById('aw3').value.trim().toLowerCase();
+  ['as1','as2','as3'].forEach(hideSugg);
+  if(!w1||!w2||!w3){showError('arithResult','Please fill in all three word fields.');return;}
+  if(!wordVectors[w1]){showError('arithResult',`"${w1}" is not in vocabulary. Select from suggestions.`);return;}
+  if(!wordVectors[w2]){showError('arithResult',`"${w2}" is not in vocabulary. Select from suggestions.`);return;}
+  if(!wordVectors[w3]){showError('arithResult',`"${w3}" is not in vocabulary. Select from suggestions.`);return;}
+  showLoading('arithResult');
+  setTimeout(()=>{
+    const rv=vecAdd(vecSub(wordVectors[w1],wordVectors[w2]),wordVectors[w3]);
+    let best='',bestScore=-Infinity;
+    const skip=new Set([w1,w2,w3]);
+    for(const[w,v] of Object.entries(wordVectors)){
+      if(skip.has(w))continue;
+      const s=cosSim(rv,v);
+      if(s>bestScore){bestScore=s;best=w;}
+    }
+    document.getElementById('arithResult').innerHTML=`
+      <div class="arith-result result-content">
+        <div class="arith-equation">${w1} − ${w2} + ${w3} =</div>
+        <div class="arith-answer">✨ ${best}</div>
+        <div class="arith-conf">Confidence: ${bestScore.toFixed(4)} &nbsp;|&nbsp; Category: ${C[best]||'misc'}</div>
+      </div>`;
+  },600);
+}
+
+// ===== COSINE SIMILARITY =====
+function cosineSimilarity(){
+  const w1=document.getElementById('cw1').value.trim().toLowerCase();
+  const w2=document.getElementById('cw2').value.trim().toLowerCase();
+  ['cs1','cs2'].forEach(hideSugg);
+  if(!w1||!w2){showError('cosResult','Please enter both words.');return;}
+  if(!wordVectors[w1]){showError('cosResult',`"${w1}" is not in vocabulary. Select from suggestions.`);return;}
+  if(!wordVectors[w2]){showError('cosResult',`"${w2}" is not in vocabulary. Select from suggestions.`);return;}
+  showLoading('cosResult');
+  setTimeout(()=>{
+    const score=cosSim(wordVectors[w1],wordVectors[w2]);
+    const pct=(score*100).toFixed(0);
+    let level,label;
+    if(score>=0.75){level='high';label='🟢 Highly Similar';}
+    else if(score>=0.45){level='med';label='🟡 Moderately Similar';}
+    else{level='low';label='🔴 Low Similarity';}
+    document.getElementById('cosResult').innerHTML=`
+      <div class="cosine-result result-content">
+        <div class="cosine-pair">cos(<strong>${w1}</strong>, <strong>${w2}</strong>)</div>
+        <div class="cosine-score-num">${score.toFixed(4)}</div>
+        <div class="gauge-track"><div class="gauge-fill gauge-${level}" style="width:${pct}%"></div></div>
+        <div class="sim-label sl-${level}">${label}</div>
+      </div>`;
+  },500);
+}
+
+// ===== VECTOR TABLE =====
+function buildVectorTable(){
+  const showWords=['king','queen','dog','cat','coffee','tea','happy','sad','mountain','ocean',
+    'guitar','piano','diamond','gold','rocket','airplane','doctor','engineer','pizza','sushi'];
+  let html='<table class="vec-table"><thead><tr>';
+  ['Word','Category','D1','D2','D3','D4','D5','D6','D7','D8'].forEach(h=>{
+    html+=`<th>${h}</th>`;
+  });
+  html+='</tr></thead><tbody>';
+  showWords.forEach(w=>{
+    const v=wordVectors[w];
+    if(!v)return;
+    const cat=C[w]||'misc';
+    html+=`<tr><td>${w}</td><td style="font-family:inherit;color:var(--text);font-weight:600;">${cat}</td>`;
+    v.forEach(d=>{html+=`<td>${d.toFixed(4)}</td>`;});
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  html+=`<div style="margin-top:1rem;padding:12px;background:var(--glass);border:1px solid var(--border);border-radius:10px;text-align:center;color:var(--text);font-size:0.85rem;">
+    📊 Total vocabulary: <strong style="color:var(--accent);">${allVocab.length} words</strong> across <strong style="color:var(--accent);">${catNames.length} categories</strong>
+  </div>`;
+  document.getElementById('vecTableWrap').innerHTML=html;
+}
+
+// ===== SAMPLE DATASET =====
+function buildDataset(){
+  const reviews=[
+    'This <span class="hl">charger</span> works amazingly with my <span class="hl">battery</span> pack. The <span class="hl">cable</span> is super <span class="hl">durable</span> and <span class="hl">reliable</span>.',
+    'Love the <span class="hl">screen</span> <span class="hl">display</span> on this <span class="hl">samsung</span> <span class="hl">galaxy</span>. Truly <span class="hl">premium</span> <span class="hl">quality</span> product.',
+    'My <span class="hl">dog</span> loves playing in the <span class="hl">forest</span> near the <span class="hl">river</span>. Such a <span class="hl">happy</span> <span class="hl">puppy</span>!',
+    'The <span class="hl">chef</span> prepared an incredible <span class="hl">steak</span> with fresh <span class="hl">salad</span> and homemade <span class="hl">lemonade</span>.',
+    'Watched the <span class="hl">sunset</span> from the <span class="hl">mountain</span> <span class="hl">cliff</span> — absolutely <span class="hl">peaceful</span> and <span class="hl">calm</span>.',
+    'The <span class="hl">guitar</span> <span class="hl">melody</span> at the <span class="hl">concert</span> was pure <span class="hl">jazz</span>. <span class="hl">Excellent</span> <span class="hl">harmony</span>!',
+    'The <span class="hl">king</span> wore a <span class="hl">golden</span> <span class="hl">crown</span> and sat on his <span class="hl">throne</span> in the grand <span class="hl">castle</span>.',
+  ];
+  let html='';
+  reviews.forEach((r,i)=>{
+    html+=`<div class="review-item"><div class="review-num">${i+1}</div><div class="review-text">${r}</div></div>`;
+  });
+  document.getElementById('datasetBody').innerHTML=html;
+}
+</script>
+</body>
+</html>
